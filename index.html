@@ -263,12 +263,15 @@ function promoPrice(p){const o=ORIG[p[0]];return o&&p[1]<o-0.004?'<span class="p
 async function loadPrecos(){
   try{
     const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),6000);
-    const res=await fetch(SUPA_URL+"/rest/v1/rpc/popeye_precos_publicos",{method:"POST",signal:ctl.signal,cache:"no-store",headers:{apikey:SUPA_KEY,Authorization:"Bearer "+SUPA_KEY,"Content-Type":"application/json"},body:"{}"});
+    const res=await fetch(SUPA_URL+"/rest/v1/rpc/popeye_cardapio_publico",{method:"POST",signal:ctl.signal,cache:"no-store",headers:{apikey:SUPA_KEY,Authorization:"Bearer "+SUPA_KEY,"Content-Type":"application/json"},body:"{}"});
     clearTimeout(tm);if(!res.ok)return;
     const m=await res.json();if(!m||typeof m!=="object")return;
     let mudou=false;
-    cats.forEach(cc=>cc[1].forEach(pp=>{const v=Number(m[pp[0]]);if(v>0&&v!==pp[1]){pp[1]=v;mudou=true}}));
-    extras.forEach(ee=>{const v=Number(m["+ "+ee[0]]);if(v>0&&v!==ee[1]){ee[1]=v;mudou=true}});
+    cats.forEach(cc=>cc[1].forEach(pp=>{const o=m[pp[0]];if(!o)return;
+      const v=Number(o.preco),ch=o.cheio!=null?Number(o.cheio):0;
+      if(v>0&&v!==pp[1]){pp[1]=v;mudou=true}
+      if(ch>0&&ORIG[pp[0]]!==ch){ORIG[pp[0]]=ch;mudou=true}}));
+    extras.forEach(ee=>{const o=m["+ "+ee[0]];const v=o?Number(o.preco):0;if(v>0&&v!==ee[1]){ee[1]=v;mudou=true}});
     if(mudou){render();renderCart()}
   }catch(e){/* mantem os precos padrao */}
 }

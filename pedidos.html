@@ -220,6 +220,7 @@ main>.msg,main>.topo{grid-column:1/-1}
 .esgBtn{display:block;margin-top:6px;background:#1c2229;border:1px solid var(--line);color:#c9d1d8;border-radius:8px;padding:5px 10px;font-size:11.5px;font-weight:800;cursor:pointer}
 .esgBtn:hover{background:#27303a}.esgBtn.on{background:rgba(239,68,68,.12);border-color:rgba(239,68,68,.5);color:#f87171}
 .esgTag{display:inline-block;margin-left:8px;background:#ef4444;color:#fff;border-radius:6px;padding:1px 7px;font-size:10px;font-weight:800;vertical-align:middle}
+.ci.pad{width:92px;font-weight:600;color:#aab4be}.pdm .ci.pad{width:84px;padding:5px 8px;margin-left:4px;font-size:12px}
 .rs{background:none;border:0;color:var(--muted);cursor:pointer;font-size:16px;padding:4px 6px}.rs:hover{color:#fff}
 @media(max-width:900px){.car-top{grid-template-columns:1fr}}
 </style>
@@ -687,32 +688,78 @@ function abrirAval(){setView("ava")}
 
 /* ===== cardápio: preços do site ===== */
 const CATALOGO=[{"n":"🍔 HAMBÚRGUERES","d":0.3,"i":[["POPEYE X-BURGER",31.99],["POPEYE SMASH",47.99],["POPEYE DUPLO BACON",43.99],["POPEYE X-SALADA",31.99]]},{"n":"🍟 BATATAS","d":0,"i":[["BATATA FRITA",6.99],["BATATA CHEDDAR BACON",15],["BATATA CATUPIRY E BACON",15]]},{"n":"🥤 REFRIGERANTES","d":0,"i":[["COCA-COLA 350 ML",6.99],["GUARANÁ ANTARCTICA 350 ML",6.99],["COCA-COLA ZERO 350 ML",7.99],["GUARANÁ ANTARCTICA ZERO 350 ML",7.99]]},{"n":"🍺 CERVEJAS","d":0,"i":[["POPEYE SPINACH LAGER GREEN 473 ML",24.99],["POPEYE SPINACH LAGER BLUE 473 ML",24.99],["POPEYE SPINACH LAGER RED 473 ML",24.99],["POPEYE SPINACH LAGER YELLOW 473 ML",24.99],["HEINEKEN 269 ML",6.99]]},{"n":"🎉 COMBOS","d":0.2,"i":[["COMBO MARUJO",43.99],["COMBO ÂNCORA",59.99],["COMBO TEMPESTADE",58.99],["COMBO DUPLA TENTAÇÃO – X-SALADA",77.99],["COMBO QUATRO PODEROSO – X-SALADA",143.99],["COMBO SEIS DOSES – X-SALADA",206.99],["COMBO DUPLA TENTAÇÃO – X-BURGER",74.99],["COMBO QUATRO PODEROSO – X-BURGER",137.99],["COMBO SEIS DOSES – X-BURGER",199.99]]},{"n":"➕ ADICIONAIS","d":0,"pre":"+ ","i":[["Hambúrguer extra",8],["Cheddar extra",4],["Bacon",5],["Cebola caramelizada",3]]}];
-const ITENS=[];CATALOGO.forEach((c,ci)=>c.i.forEach(([n,pr])=>ITENS.push({k:(c.pre||"")+n,n,ci,cat:c.n,padrao:pr,d:c.d})));
-let carSalvo={},carEdit={},carOk=false,carEsg=new Set();
+const ITENS=[];CATALOGO.forEach((c,ci)=>c.i.forEach(([n,pr])=>ITENS.push({k:(c.pre||"")+n,n,ci,cat:c.n,padrao:pr,ad:!!c.pre})));
+let carSalvo={},carEdit={},carPadEdit={},carOk=false,carEsg=new Set();
 const num=v=>{const x=parseFloat(String(v).replace(/\./g,"").replace(",","."));return isFinite(x)?x:NaN};
 const fmtIn=v=>Number(v).toFixed(2).replace(".",",");
 const r2=v=>Math.round(v*100)/100;
-const carBase=it=>carSalvo[it.k]!=null?Number(carSalvo[it.k]):it.padrao;
+const carS=it=>carSalvo[it.k]||null;
+const carBase=it=>{const s=carS(it);return s&&s.preco!=null?Number(s.preco):it.padrao};     /* preço salvo no site */
+const carBasePad=it=>{const s=carS(it);return s&&s.cheio!=null?Number(s.cheio):it.padrao};  /* padrão salvo */
 const carVal=it=>carEdit[it.k]!==undefined?carEdit[it.k]:carBase(it);
+const carPad=it=>carPadEdit[it.k]!==undefined?carPadEdit[it.k]:carBasePad(it);
 const precoOk=v=>isFinite(v)&&v>=0.5&&v<=999;
 async function carregarCar(){
   const el=$("vCar");if(!el.innerHTML)el.innerHTML='<div class="msg">Carregando…</div>';
-  try{carSalvo=await rpc("popeye_precos_publicos",{});try{carEsg=new Set(await rpc("popeye_esgotados_publicos",{}))}catch(e){}carOk=true;carEdit={};renderCar()}
+  try{carSalvo=await rpc("popeye_cardapio_publico",{});try{carEsg=new Set(await rpc("popeye_esgotados_publicos",{}))}catch(e){}carOk=true;carEdit={};carPadEdit={};renderCar()}
   catch(e){el.innerHTML='<div class="msg">Erro ao carregar os preços. Tente de novo.</div>'}
 }
-function carMudancas(){return ITENS.filter(it=>carEdit[it.k]!==undefined&&Math.abs(carEdit[it.k]-carBase(it))>0.004)}
-function carInvalidos(){return ITENS.filter(it=>carEdit[it.k]!==undefined&&!precoOk(carEdit[it.k])).length}
-const PCTS=[-5,-10,-15,-20,-25,-30,-35,-40],AUMS=[5,10,15,20,25,30,35,40];
-const carPrecoPct=(it,pc)=>r2(it.padrao*(1+pc/100));
-const carChips=(it,i)=>{const v=carVal(it),on=pc=>precoOk(v)&&Math.abs(carPrecoPct(it,pc)-v)<0.005?"on":"";
-  return PCTS.map(pc=>`<button class="chip ${on(pc)}" title="Desconto de ${-pc}%" onclick="carPct(${i},${pc})">−${-pc}%</button>`).join("")+'<span class="brk"></span>'+AUMS.map(pc=>`<button class="chip up ${on(pc)}" title="Aumento de ${pc}%" onclick="carPct(${i},${pc})">+${pc}%</button>`).join("")};
+const carItemMud=it=>(carEdit[it.k]!==undefined&&Math.abs(carEdit[it.k]-carBase(it))>0.004)||(carPadEdit[it.k]!==undefined&&Math.abs(carPadEdit[it.k]-carBasePad(it))>0.004);
+function carMudancas(){return ITENS.filter(carItemMud)}
+function carInvalidos(){return ITENS.filter(it=>(carEdit[it.k]!==undefined&&!precoOk(carEdit[it.k]))||(carPadEdit[it.k]!==undefined&&!precoOk(carPadEdit[it.k]))).length}
+const PCTS=[-5,-10,-15,-20,-25,-30,-35,-40];
+const carPrecoPct=(it,pc)=>r2(carPad(it)*(1+pc/100));
+const carChips=(it,i)=>{const v=carVal(it),pd=carPad(it);
+  return PCTS.map(pc=>`<button class="chip ${precoOk(v)&&precoOk(pd)&&Math.abs(carPrecoPct(it,pc)-v)<0.005?"on":""}" title="Desconto de ${-pc}% sobre o preço padrão" onclick="carPct(${i},${pc})">−${-pc}%</button>`).join("")};
+const carVarTxt=(ok,alt,dv)=>!ok?"":alt?(dv>0?"+":"−")+Math.abs(dv).toFixed(1).replace(".",",")+"% vs padrão":"igual ao padrão";
+const carPadIn=(it,i)=>{const pd=carPad(it);return it.ad?brl(it.padrao):`<input class="ci pad padin ${precoOk(pd)?"":"bad"}" inputmode="decimal" value="${fmtIn(pd)}" title="Preço padrão (o que aparece riscado quando há desconto)" oninput="carDigitaPad(${i},this)" onblur="this.value=precoOk(carPad(ITENS[${i}]))?fmtIn(carPad(ITENS[${i}])):this.value">`};
 function carLinha(it,i){
-  const v=carVal(it),ok=precoOk(v),alt=Math.abs(v-it.padrao)>0.004,nov=carEdit[it.k]!==undefined&&Math.abs(v-carBase(it))>0.004;
-  const dv=ok&&alt?(v/it.padrao-1)*100:0;
-  return `<tr id="cr${i}" class="${alt?"alt":""} ${nov?"nov":""}"><td>${esc(it.n)}${carEsg.has(it.k)?'<span class="esgTag">ESGOTADO no site</span>':""}<button class="esgBtn ${carEsg.has(it.k)?"on":""}" onclick="carEsgota(${i})">${carEsg.has(it.k)?"✔ Voltar a vender":"🚫 Esgotado"}</button><span class="pdm">padrão ${brl(it.padrao)}</span><div class="chips mob">${carChips(it,i)}</div></td><td class="pd hm">${brl(it.padrao)}</td>
-   <td class="hm" style="text-align:left"><div class="chips">${carChips(it,i)}</div></td>
-   <td><input class="ci ${ok?"":"bad"}" inputmode="decimal" value="${fmtIn(v)}" oninput="carDigita(${i},this)" onblur="this.value=precoOk(carVal(ITENS[${i}]))?fmtIn(carVal(ITENS[${i}])):this.value"><span class="var ${dv>0?"up":dv<0?"dn":""}" id="cv${i}">${carVarTxt(ok,alt,dv)}</span></td>
-   <td><button class="rs" title="Voltar ao preço padrão" onclick="carRestaura(${i})">↺</button></td></tr>`;
+  const v=carVal(it),pd=carPad(it),ok=precoOk(v)&&precoOk(pd),difP=Math.abs(v-pd)>0.004,mud=Math.abs(v-it.padrao)>0.004||Math.abs(pd-it.padrao)>0.004,nov=carItemMud(it);
+  const dv=ok&&difP?(v/pd-1)*100:0;
+  return `<tr id="cr${i}" class="${mud?"alt":""} ${nov?"nov":""}"><td>${esc(it.n)}${carEsg.has(it.k)?'<span class="esgTag">ESGOTADO no site</span>':""}<button class="esgBtn ${carEsg.has(it.k)?"on":""}" onclick="carEsgota(${i})">${carEsg.has(it.k)?"✔ Voltar a vender":"🚫 Esgotado"}</button>${it.ad?"":`<span class="pdm">padrão ${carPadIn(it,i)}</span><div class="chips mob">${carChips(it,i)}</div>`}</td><td class="pd hm">${carPadIn(it,i)}</td>
+   <td class="hm" style="text-align:left">${it.ad?"":`<div class="chips">${carChips(it,i)}</div>`}</td>
+   <td><input class="ci ${precoOk(v)?"":"bad"}" inputmode="decimal" value="${fmtIn(v)}" oninput="carDigita(${i},this)" onblur="this.value=precoOk(carVal(ITENS[${i}]))?fmtIn(carVal(ITENS[${i}])):this.value"><span class="var ${dv>0?"up":dv<0?"dn":""}" id="cv${i}">${it.ad?"":carVarTxt(ok,difP,dv)}</span></td>
+   <td><button class="rs" title="Voltar ao padrão original" onclick="carRestaura(${i})">↺</button></td></tr>`;
+}
+function carPct(i,pc){const it=ITENS[i];carEdit[it.k]=carPrecoPct(it,pc);$("cr"+i).outerHTML=carLinha(it,i);carBarra()}
+function carAtualiza(i){
+  const it=ITENS[i],tr=$("cr"+i),v=carVal(it),pd=carPad(it),ok=precoOk(v)&&precoOk(pd),difP=Math.abs(v-pd)>0.004;
+  tr.classList.toggle("alt",Math.abs(v-it.padrao)>0.004||Math.abs(pd-it.padrao)>0.004);tr.classList.toggle("nov",carItemMud(it));
+  const dv=ok&&difP?(v/pd-1)*100:0,sp=$("cv"+i);
+  if(sp){sp.className="var "+(dv>0.04?"up":dv<-0.04?"dn":"");sp.textContent=it.ad?"":carVarTxt(ok,difP,dv)}
+  tr.querySelectorAll(".chips").forEach(c=>c.innerHTML=carChips(it,i));
+  carBarra();
+}
+function carDigita(i,el){const it=ITENS[i],v=num(el.value);carEdit[it.k]=v;el.classList.toggle("bad",!precoOk(v));carAtualiza(i)}
+function carDigitaPad(i,el){const it=ITENS[i],v=num(el.value);carPadEdit[it.k]=v;
+  $("cr"+i).querySelectorAll(".padin").forEach(x=>{if(x!==el&&document.activeElement!==x)x.value=el.value;x.classList.toggle("bad",!precoOk(v))});
+  carAtualiza(i)}
+function carBarra(){
+  const n=carMudancas().length,bad=carInvalidos();
+  const b=$("carSave");if(!b)return;
+  $("carInfo").innerHTML=bad?`<b style="color:#f87171">${bad} preço(s) inválido(s)</b> — use de R$ 0,50 a R$ 999,00`:n?`<b>${n}</b> alteraç${n===1?"ão":"ões"} não salva${n===1?"":"s"}`:"Nenhuma alteração pendente";
+  b.disabled=!n||!!bad;$("carUndo").disabled=!n;
+}
+function carRestaura(i){const it=ITENS[i];carEdit[it.k]=it.padrao;carPadEdit[it.k]=it.padrao;renderCar()}
+function carDesfaz(){carEdit={};carPadEdit={};renderCar()}
+function carRestauraTudo(){if(!confirm("Voltar TODOS os preços e preços padrão ao original? Você ainda precisa clicar em Salvar."))return;ITENS.forEach(it=>{carEdit[it.k]=it.padrao;carPadEdit[it.k]=it.padrao});renderCar()}
+function carMassa(){
+  const esc_=$("bCat").value,pct=num($("bPct").value),f99=$("b99").checked,alvo=$("bAlvo").value;
+  if(!isFinite(pct)){toast("Digite o percentual, por exemplo 5 ou -10");return}
+  const aj=b=>{let nv=b*(1+pct/100);nv=f99?Math.max(0.99,Math.round(nv)-0.01):r2(nv);return r2(Math.min(999,Math.max(0.5,nv)))};
+  ITENS.forEach(it=>{if(esc_!==""&&String(it.ci)!==esc_)return;
+    if(alvo==="padrao"){if(it.ad)return;const b=precoOk(carPad(it))?carPad(it):carBasePad(it);carPadEdit[it.k]=aj(b)}
+    else{const b=precoOk(carVal(it))?carVal(it):carBase(it);carEdit[it.k]=aj(b)}});
+  renderCar();toast("Valores ajustados nas caixas. Confira e clique em Salvar.");
+}
+async function carSalvar(){
+  const ch=carMudancas();if(!ch.length||carInvalidos())return;
+  if(!confirm(`Salvar ${ch.length} alteração(ões)? Elas valem no site na hora.`))return;
+  const body={};ch.forEach(it=>{const v=r2(carVal(it)),pd=r2(carPad(it));
+    body[it.k]=(Math.abs(v-it.padrao)<0.004&&Math.abs(pd-it.padrao)<0.004)?null:{preco:v,cheio:it.ad?null:pd}});
+  const b=$("carSave");b.disabled=true;b.textContent="Salvando…";
+  try{await rpc("popeye_salvar_precos",{p_senha:SENHA,p_precos:body});toast("Salvo ✅");await carregarCar()}
+  catch(e){toast("Erro ao salvar. Tente de novo.");b.textContent="💾 Salvar";carBarra()}
 }
 async function carEsgota(i){
   const it=ITENS[i],novo=!carEsg.has(it.k);
@@ -722,62 +769,24 @@ async function carEsgota(i){
     $("cr"+i).outerHTML=carLinha(it,i);toast(novo?"Marcado como esgotado ✅":"Voltou a ser vendido ✅")}
   catch(e){toast("Erro. Tente de novo.")}
 }
-function carPct(i,pc){const it=ITENS[i];carEdit[it.k]=carPrecoPct(it,pc);$("cr"+i).outerHTML=carLinha(it,i);carBarra()}
-const carVarTxt=(ok,alt,dv)=>!ok?"":alt?(dv>0?"+":"−")+Math.abs(dv).toFixed(1).replace(".",",")+"% vs padrão":"igual ao padrão";
-function carBarra(){
-  const n=carMudancas().length,bad=carInvalidos();
-  const b=$("carSave");if(!b)return;
-  $("carInfo").innerHTML=bad?`<b style="color:#f87171">${bad} preço(s) inválido(s)</b> — use de R$ 0,50 a R$ 999,00`:n?`<b>${n}</b> alteraç${n===1?"ão":"ões"} não salva${n===1?"":"s"}`:"Nenhuma alteração pendente";
-  b.disabled=!n||!!bad;$("carUndo").disabled=!n;
-}
-function carDigita(i,el){
-  const it=ITENS[i],v=num(el.value);carEdit[it.k]=v;
-  const ok=precoOk(v);el.classList.toggle("bad",!ok);
-  const alt=ok&&Math.abs(v-it.padrao)>0.004,nov=Math.abs(v-carBase(it))>0.004;
-  const tr=$("cr"+i);tr.classList.toggle("alt",alt);tr.classList.toggle("nov",nov);
-  const dv=ok?(v/it.padrao-1)*100:0,sp=$("cv"+i);sp.className="var "+(dv>0.04?"up":dv<-0.04?"dn":"");
-  sp.textContent=carVarTxt(ok,alt,dv);
-  tr.querySelectorAll(".chips").forEach(c=>c.innerHTML=carChips(it,i));
-  carBarra();
-}
-function carRestaura(i){const it=ITENS[i];carEdit[it.k]=it.padrao;renderCar()}
-function carDesfaz(){carEdit={};renderCar()}
-function carRestauraTudo(){if(!confirm("Voltar TODOS os preços ao padrão? Você ainda precisa clicar em Salvar."))return;ITENS.forEach(it=>carEdit[it.k]=it.padrao);renderCar()}
-function carMassa(){
-  const esc_=$("bCat").value,pct=num($("bPct").value),f99=$("b99").checked;
-  if(!isFinite(pct)){toast("Digite o percentual, por exemplo 5 ou -10");return}
-  ITENS.forEach(it=>{if(esc_!==""&&String(it.ci)!==esc_)return;
-    const b=precoOk(carVal(it))?carVal(it):carBase(it);let nv=b*(1+pct/100);
-    nv=f99?Math.max(0.99,Math.round(nv)-0.01):r2(nv);carEdit[it.k]=r2(Math.min(999,Math.max(0.5,nv)))});
-  renderCar();toast("Preços ajustados nas caixas. Confira e clique em Salvar.");
-}
-async function carSalvar(){
-  const ch=carMudancas();if(!ch.length||carInvalidos())return;
-  if(!confirm(`Salvar ${ch.length} alteração(ões) de preço? Elas valem no site na hora.`))return;
-  const body={};ch.forEach(it=>{body[it.k]=Math.abs(carEdit[it.k]-it.padrao)<0.004?null:r2(carEdit[it.k])});
-  const b=$("carSave");b.disabled=true;b.textContent="Salvando…";
-  try{await rpc("popeye_salvar_precos",{p_senha:SENHA,p_precos:body});toast("Preços salvos ✅");await carregarCar()}
-  catch(e){toast("Erro ao salvar. Tente de novo.");b.textContent="💾 Salvar preços";carBarra()}
-}
 function renderCar(){
   let i=0;
-  const tabelas=CATALOGO.map(c=>`<div class="pnl" style="margin-bottom:12px"><h3>${c.n}</h3><div class="tbw"><table class="ct"><thead><tr><th>Produto</th><th class="hm">Padrão</th><th class="hm" style="text-align:left">Desconto</th><th>Preço no site</th><th></th></tr></thead><tbody>${c.i.map(([n])=>carLinha(ITENS[i],i++)).join("")}</tbody></table></div></div>`).join("");
+  const tabelas=CATALOGO.map(c=>`<div class="pnl" style="margin-bottom:12px"><h3>${c.n}</h3><div class="tbw"><table class="ct"><thead><tr><th>Produto</th><th class="hm">Preço padrão</th><th class="hm" style="text-align:left">${c.pre?"":"Desconto sobre o padrão"}</th><th>Preço no site</th><th></th></tr></thead><tbody>${c.i.map(([n])=>carLinha(ITENS[i],i++)).join("")}</tbody></table></div></div>`).join("");
   $("vCar").innerHTML=`
   <div class="car-top">
     <div class="pnl"><h3>Como funciona</h3>
-      <p>Altere o preço de qualquer produto e clique em <b>Salvar</b>: o site e o pagamento passam a usar o novo valor na hora.</p>
-      <p>O cliente paga exatamente o valor da coluna <b>Preço no site</b>. Não há mais desconto fixo de 30% ou 20%.</p>
-      <p>Em cada produto, toque em <b class="d">−5% … −40%</b> para dar desconto ou em <b class="d">+5% … +40%</b> para aumentar o preço: o valor é calculado sobre o preço padrão e já aparece na caixa. Você também pode digitar o valor que quiser.</p>
-      <p>Se o preço ficar <b class="d">menor que o padrão</b> (desconto), o site mostra sozinho o preço padrão riscado, o novo preço e o selo <b class="d">🎟️ DESCONTO −X%</b>. Embaixo de cada preço aparece esse mesmo % para você usar de base. Ex.: padrão R$ 31,99 e preço R$ 22,39 = <b class="d">−30%</b>.</p>
-      <p>O botão <b>🚫 Esgotado</b> (ao lado do nome) tira o produto da venda <b>na hora</b>, sem precisar clicar em Salvar: ele continua aparecendo no site com o aviso ESGOTADO e o botão de compra bloqueado. Se um lanche esgotar, os combos que o incluem também ficam indisponíveis.</p>
-      <p>Mudar o preço de um lanche <b>não muda</b> o combo que o inclui: ajuste os combos separadamente.</p></div>
+      <p><b>Preço padrão</b> é o valor “cheio” do produto, e você pode editar. <b>Preço no site</b> é o que o cliente paga de verdade. Altere o que quiser e clique em <b>Salvar</b>: o site e o pagamento passam a usar os novos valores na hora.</p>
+      <p>Toque em <b class="d">−5% … −40%</b> para dar desconto: o preço é calculado sobre o <b>preço padrão</b> e já aparece na caixa. Se o preço ficar <b class="d">menor que o padrão</b>, o site mostra o padrão riscado, o novo preço e o selo <b class="d">🎟️ DESCONTO −X%</b>.</p>
+      <p>Para repassar um aumento de insumo, suba o <b>preço padrão</b> e o <b>preço no site</b> (ou use o ajuste em massa ao lado).</p>
+      <p>O botão <b>🚫 Esgotado</b> tira o produto da venda <b>na hora</b>, sem precisar de Salvar. Se um lanche esgotar, os combos que o incluem também ficam indisponíveis. Mudar o preço de um lanche <b>não muda</b> o combo que o inclui: ajuste os combos separadamente.</p></div>
     <div class="pnl"><h3>Ajuste em massa</h3>
       <div class="blk"><select id="bCat"><option value="">Todos os produtos</option>${CATALOGO.map((c,k)=>`<option value="${k}">${c.n}</option>`).join("")}</select>
+      <select id="bAlvo"><option value="preco">Preço no site</option><option value="padrao">Preço padrão</option></select>
       <input id="bPct" type="text" inputmode="decimal" placeholder="% ex: 5 ou -10"><label><input type="checkbox" id="b99"> terminar em ,99</label>
       <button class="btn" onclick="carMassa()">Aplicar nas caixas</button></div>
-      <p style="margin-top:10px;font-size:12px;color:var(--muted)">Só preenche as caixas. Nada muda no site até você clicar em Salvar.</p></div>
+      <p style="margin-top:10px;font-size:12px;color:var(--muted)">Só preenche as caixas. Nada muda no site até você clicar em Salvar. Dica: aumento de insumo, use “Preço padrão” e depois “Preço no site” com o mesmo %.</p></div>
   </div>
-  <div class="savebar"><span id="carInfo"></span><button class="btn" onclick="carRestauraTudo()">↺ Tudo ao padrão</button><button class="btn" id="carUndo" onclick="carDesfaz()">Desfazer</button><button class="btn pay" id="carSave" onclick="carSalvar()">💾 Salvar preços</button></div>
+  <div class="savebar"><span id="carInfo"></span><button class="btn" onclick="carRestauraTudo()">↺ Tudo ao original</button><button class="btn" id="carUndo" onclick="carDesfaz()">Desfazer</button><button class="btn pay" id="carSave" onclick="carSalvar()">💾 Salvar</button></div>
   ${tabelas}`;
   carBarra();
 }

@@ -97,7 +97,6 @@ const SEPBEER=['data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAQDAwMDA
 const cats=[["🍔 HAMBÚRGUERES",[
 ["POPEYE X-BURGER",31.99,"Pão brioche, queijo cheddar, maionese, ketchup, picles e 140g de carne.","IMG29"],
 ["POPEYE SMASH",47.99,"Pão brioche, geleia de cebola, bacon, queijo cheddar e 80g de carne smash.","IMG3"],
-["POPEYE CEBOLA PREMIUM",41.99,"Pão brioche, geleia de cebola, barbecue, cheddar cremoso e blend de 140g de carne.","IMG0"],
 ["POPEYE DUPLO BACON",43.99,"Pão brioche, cebola roxa, barbecue, bacon, duas carnes de 90g e queijo cheddar.","IMG2"],
 ["POPEYE X-SALADA",31.99,"Pão brioche, queijo cheddar, alface, tomate, cebola roxa e blend de carne.","IMG28"]]],
 ["🍟 BATATAS",[
@@ -118,7 +117,6 @@ const cats=[["🍔 HAMBÚRGUERES",[
 ["🎉 COMBOS",[
 ["COMBO MARUJO",43.99,"1 Popeye X-Burger + Batata Frita + Refrigerante 350ml.","IMG20",24.99,"POPEYE X-BURGER",1,,,,true],
 ["COMBO ÂNCORA",59.99,"1 Popeye Duplo Bacon + Batata Frita + Refrigerante 350ml.","IMG21",34.99,"POPEYE DUPLO BACON",1,,,,true],
-["COMBO PORTO SEGURO",53.99,"1 Popeye Cebola Premium + Batata Frita + Refrigerante 350ml.","IMG22",32.99,"POPEYE CEBOLA PREMIUM",1,,,,true],
 ["COMBO TEMPESTADE",58.99,"1 Popeye Smash + Batata Frita + Refrigerante 350ml.","IMG23",37.99,"POPEYE SMASH",1,,,,true],
 ["COMBO DUPLA TENTAÇÃO – X-SALADA",77.99,"2 Popeye X-Salada + Batata Frita com Cheddar + 2 Coca-Cola 350 ml.","IMG14",41.99,"POPEYE X-SALADA",2,true,"Batata Frita com Cheddar","Coca-Cola 350 ml",true],
 ["COMBO QUATRO PODEROSO – X-SALADA",143.99,"4 Popeye X-Salada + Batata Frita com Cheddar + 4 Coca-Cola 350 ml.","IMG15",41.99,"POPEYE X-SALADA",4,true,"Batata Frita com Cheddar","Coca-Cola 350 ml",true],
@@ -136,6 +134,7 @@ function stockCodesFor(ci,p){
   return[];
 }
 function isEsgotado(ci,p){
+  if(ESG.has(p[0])||(ci===4&&p[5]&&ESG.has(p[5])))return true; /* marcado como esgotado no painel */
   const codes=stockCodesFor(ci,p);
   if(!codes.length||!STOCK_LOADED)return false;
   return codes.some(c=>{const s=STOCK[c];return s&&(Number(s.estoque)<=0||s.ativo===false);});
@@ -190,7 +189,7 @@ function updateComboTotal(){
   if(document.getElementById("comboBurgerChk").checked)t+=chosen[1];
   
   var rr=itemRate(chosen[0],4,!!chosen[10]);var td=Math.round(t*(1-rr)*100)/100;
-  document.getElementById("comboTotalVal").innerHTML=(rr?'<span class="precoReal">'+money(t)+'</span> <span class="precoDesc">'+money(td)+'</span>':money(t));
+  document.getElementById("comboTotalVal").innerHTML=(rr?'<span class="precoReal">'+money(t)+'</span> <span class="precoDesc">'+money(td)+'</span>':(promoPct(chosen[0],chosen[1])?'<span class="precoReal">'+money(ORIG[chosen[0]]*(t/chosen[1]))+'</span> <span class="precoDesc">'+money(t)+'</span>':money(t)));
 }
 let modalQty=1;
 function changeModalQty(d){modalQty=Math.max(1,modalQty+d);document.getElementById("modalQty").textContent=modalQty}
@@ -210,9 +209,9 @@ function add(){try{if(chosen)window.trk("add_carrinho",chosen[0])}catch(e){}cons
       if(document.getElementById("comboBurgerChk").checked)e.push(["+1 combo: "+chosen[0],chosen[1]]);
       
     }cart.push({name:chosen[0],cat:chosenCat,price:chosen[1]+e.reduce((s,x)=>s+x[1],0),extras:e.map(x=>x[0]),adds:e,sauces:sc,rem:r,obs:iobs.value,coupon:!!(chosenCat===4&&chosen[10]),acomp:sc.length?"Com "+(sc.length>1?sc.slice(0,-1).join(", ")+" e "+sc[sc.length-1]:sc[0]):"Sem ketchup, mostarda e maionese",q:1});}closeM();renderCart();toggleCart(true)}
-const COUPON_PCT=0.20, COUPON30_PCT=0.30;
-function badgeHTML(ci,p){const r=itemRate(p[0],ci,!!p[10]);if(!r)return "";return '<span class="cupomBadge">🎟️ '+(bfRate(p[0])?rateLabel(p[0],ci,0):(ci===0?"CUPOM POPEYE30 −30%":"CUPOM POPEYE20 −20%"))+'</span>'}
-function priceHTML(ci,p){const r=itemRate(p[0],ci,ci===4&&!!p[10]);return r?`<span class="precoReal">${money(p[1])}</span> <span class="precoDesc">${money(Math.round(p[1]*(1-r)*100)/100)}</span>`:money(p[1])}
+const COUPON_PCT=0, COUPON30_PCT=0; /* descontos fixos de cupom desligados: o preco e definido direto no painel */
+function badgeHTML(ci,p){const r=itemRate(p[0],ci,!!p[10]);if(!r){const k=promoPct(p[0],p[1]);return k?'<span class="cupomBadge">🎟️ DESCONTO −'+k+'%</span>':""}return '<span class="cupomBadge">🎟️ '+(bfRate(p[0])?rateLabel(p[0],ci,0):(ci===0?"CUPOM POPEYE30 −30%":"CUPOM POPEYE20 −20%"))+'</span>'}
+function priceHTML(ci,p){const r=itemRate(p[0],ci,ci===4&&!!p[10]);return r?`<span class="precoReal">${money(p[1])}</span> <span class="precoDesc">${money(Math.round(p[1]*(1-r)*100)/100)}</span>`:promoPrice(p)}
 /* BLACK FRIDAY: vale até domingo 29/11/2026 23:59 (Brasília). Depois disso tudo volta ao normal sozinho. */
 const BF_FIM=Date.parse("2026-11-30T00:00:00-03:00");
 const BF_TAXAS={"POPEYE X-BURGER":.40,"POPEYE SMASH":.40,"POPEYE CEBOLA PREMIUM":.40,"POPEYE DUPLO BACON":.40,"POPEYE X-SALADA":.40,
@@ -250,6 +249,17 @@ async function loadStock(){
   }catch(e){/* mantém o cardápio normal se o estoque não carregar */}
 }
 /* precos editaveis pelo painel (tabela popeye_precos). Se falhar, vale o cardapio padrao acima. */
+let ESG=new Set();
+async function loadEsgotados(){
+  try{
+    const res=await fetch(SUPA_URL+"/rest/v1/rpc/popeye_esgotados_publicos",{method:"POST",cache:"no-store",headers:{apikey:SUPA_KEY,Authorization:"Bearer "+SUPA_KEY,"Content-Type":"application/json"},body:"{}"});
+    if(!res.ok)return;const a=await res.json();if(!Array.isArray(a))return;
+    const n=new Set(a);if(n.size!==ESG.size||[...n].some(x=>!ESG.has(x))){ESG=n;render()}
+  }catch(e){/* mantem tudo disponivel */}
+}
+const ORIG={};cats.forEach(cc=>cc[1].forEach(pp=>ORIG[pp[0]]=pp[1]));
+function promoPct(n,cur){const o=ORIG[n];return o&&cur<o-0.004?Math.max(1,Math.round((1-cur/o)*100)):0}
+function promoPrice(p){const o=ORIG[p[0]];return o&&p[1]<o-0.004?'<span class="precoReal">'+money(o)+'</span> <span class="precoDesc">'+money(p[1])+'</span>':money(p[1])}
 async function loadPrecos(){
   try{
     const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),6000);
@@ -262,7 +272,7 @@ async function loadPrecos(){
     if(mudou){render();renderCart()}
   }catch(e){/* mantem os precos padrao */}
 }
-render();renderCart();loadPrecos();
+render();renderCart();loadPrecos();loadEsgotados();
 loadStock();
 setInterval(loadStock,120000);
 </script>
@@ -1995,7 +2005,7 @@ window.PAY_URL="https://pwsherzzgfjxaoarapgf.supabase.co/functions/v1/ip-criar-l
         var pc=it[1],txt="";
         var rr=itemRate(it[0],c,c===4&&!!it[10]);
         if(rr){txt='<span class="precoReal">'+money(pc)+'</span> <span class="precoDesc">'+money(Math.round(pc*(1-rr)*100)/100)+'</span><small>🎟️ '+(bfRate(it[0])?'Black Friday −'+Math.round(rr*100)+'%':(c===0?'Cupom POPEYE30 −30%':'Cupom POPEYE20 −20%'))+' aplicado automaticamente</small>';}
-        else txt='<span class="precoDesc">'+money(pc)+'</span>';
+        else{var kk=promoPct(it[0],pc);txt=kk?'<span class="precoReal">'+money(ORIG[it[0]])+'</span> <span class="precoDesc">'+money(pc)+'</span><small>🎟️ Desconto −'+kk+'%</small>':'<span class="precoDesc">'+money(pc)+'</span>';}
         el.innerHTML=txt;el.style.display="block";
         var bx=el.parentNode;if(bx)bx.scrollTop=0;
       }

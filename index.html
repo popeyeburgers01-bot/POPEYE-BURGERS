@@ -249,7 +249,20 @@ async function loadStock(){
     render();
   }catch(e){/* mantém o cardápio normal se o estoque não carregar */}
 }
-render();renderCart();
+/* precos editaveis pelo painel (tabela popeye_precos). Se falhar, vale o cardapio padrao acima. */
+async function loadPrecos(){
+  try{
+    const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),6000);
+    const res=await fetch(SUPA_URL+"/rest/v1/rpc/popeye_precos_publicos",{method:"POST",signal:ctl.signal,cache:"no-store",headers:{apikey:SUPA_KEY,Authorization:"Bearer "+SUPA_KEY,"Content-Type":"application/json"},body:"{}"});
+    clearTimeout(tm);if(!res.ok)return;
+    const m=await res.json();if(!m||typeof m!=="object")return;
+    let mudou=false;
+    cats.forEach(cc=>cc[1].forEach(pp=>{const v=Number(m[pp[0]]);if(v>0&&v!==pp[1]){pp[1]=v;mudou=true}}));
+    extras.forEach(ee=>{const v=Number(m["+ "+ee[0]]);if(v>0&&v!==ee[1]){ee[1]=v;mudou=true}});
+    if(mudou){render();renderCart()}
+  }catch(e){/* mantem os precos padrao */}
+}
+render();renderCart();loadPrecos();
 loadStock();
 setInterval(loadStock,120000);
 </script>
